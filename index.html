@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <title>ESP Web Tools</title>
@@ -7,7 +7,7 @@
       name="description"
       content="Easily allow users to flash new firmware for their ESP-devices on the web."
     />
-    <meta name="viewport" content="width=device-width" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
 
     <meta property="og:title" content="ESP Web Tools" />
     <meta property="og:site_name" content="ESP Web Tools" />
@@ -34,98 +34,399 @@
       name="twitter:image"
       content="https://Jason2866.github.io/esp-web-tools/static/social.png"
     />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0b0f17" />
     <style>
+      :root {
+        --bg: #0b0f17;
+        --surface: #121826;
+        --surface-2: #182033;
+        --border: #243049;
+        --text: #e6eaf2;
+        --muted: #9aa4b8;
+        --accent: #3ea6ff;
+        --accent-2: #7c5cff;
+        --code-bg: #0e1420;
+        --radius: 14px;
+
+        /* Install button colors (ESP Web Tools CSS custom properties) */
+        --esp-tools-button-color: var(--accent);
+        --esp-tools-button-text-color: #06121f;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 72px;
+      }
       body {
-        font-family: -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI",
-          Roboto, Ubuntu, sans-serif;
-        padding: 0;
         margin: 0;
-        line-height: 1.4;
-      }
-      .content {
-        max-width: 600px;
-        margin: 0 auto;
-        padding: 12px;
-      }
-      h2 {
-        margin-top: 2em;
-      }
-      h3 {
-        margin-top: 1.5em;
-      }
-      .projects {
-        display: flex;
-        text-align: center;
-        flex-wrap: wrap;
-        gap: 24px;
-        justify-content: center;
-      }
-      .projects a {
-        color: initial;
-        text-decoration: none;
-      }
-      .project .logo img {
-        height: 50px;
-      }
-      .project .name {
-        margin-top: 8px;
+        background:
+          radial-gradient(
+            1200px 600px at 10% -10%,
+            rgb(62 166 255 / 12%),
+            transparent 60%
+          ),
+          radial-gradient(
+            900px 500px at 100% 0%,
+            rgb(124 92 255 / 12%),
+            transparent 60%
+          ),
+          var(--bg);
+        background-attachment: fixed;
+        color: var(--text);
+        font-family:
+          Inter, -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI",
+          Roboto, Ubuntu, sans-serif;
+        font-size: 16px;
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
       }
       a {
-        color: #03a9f4;
+        color: var(--accent);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      code {
+        font-family:
+          ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono",
+          monospace;
+        font-size: 0.88em;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 0.1em 0.4em;
+      }
+      pre {
+        font-family:
+          ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono",
+          monospace;
+        font-size: 13.5px;
+        line-height: 1.55;
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px 16px;
+        overflow-x: auto;
+        color: #cfe3ff;
+      }
+
+      /* Top navigation */
+      .nav {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        backdrop-filter: saturate(160%) blur(12px);
+        -webkit-backdrop-filter: saturate(160%) blur(12px);
+        background: rgb(11 15 23 / 72%);
+        border-bottom: 1px solid var(--border);
+      }
+      .nav-inner {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 12px 20px;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+      .brand {
+        font-weight: 700;
+        color: var(--text);
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+      }
+      .brand span {
+        background: linear-gradient(90deg, var(--accent), var(--accent-2));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .nav-links {
+        display: flex;
+        gap: 18px;
+        margin-left: auto;
+        overflow-x: auto;
+        font-size: 14px;
+      }
+      .nav-links a {
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .nav-links a:hover {
+        color: var(--text);
+        text-decoration: none;
+      }
+
+      .content {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 0 20px 40px;
+      }
+
+      /* Hero */
+      .hero {
+        padding: 56px 0 24px;
+      }
+      .eyebrow {
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--accent);
+        background: rgb(62 166 255 / 10%);
+        border: 1px solid rgb(62 166 255 / 30%);
+        border-radius: 999px;
+        padding: 4px 12px;
+      }
+      h1 {
+        font-size: clamp(32px, 5vw, 48px);
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        margin: 16px 0 12px;
+      }
+      h1 .grad {
+        background: linear-gradient(90deg, var(--accent), var(--accent-2));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .lead {
+        font-size: 18px;
+        color: var(--muted);
+        max-width: 640px;
+        margin: 0;
+      }
+      .features {
+        list-style: none;
+        padding: 0;
+        margin: 28px 0 0;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 12px;
+      }
+      .features li {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 14px 12px 40px;
+        position: relative;
+        font-size: 15px;
+      }
+      .features li::before {
+        content: "";
+        position: absolute;
+        left: 15px;
+        top: 19px;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      }
+      .badge {
+        font-size: 11px;
+        font-weight: 700;
+        color: #06121f;
+        background: var(--accent);
+        border-radius: 6px;
+        padding: 1px 6px;
+        margin-right: 4px;
+        vertical-align: 1px;
+      }
+
+      /* Section cards */
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 8px 28px 24px;
+        margin-top: 24px;
+      }
+      h2 {
+        font-size: 24px;
+        letter-spacing: -0.01em;
+        margin: 24px 0 12px;
+      }
+      h3 {
+        font-size: 19px;
+        margin: 32px 0 8px;
+      }
+      h4 {
+        font-size: 16px;
+        margin: 24px 0 8px;
+      }
+      .card p,
+      .card li {
+        color: #c9d1e0;
+      }
+
+      /* Demo */
+      .demo-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        margin: 16px 0 20px;
+      }
+      .demo-controls label {
+        font-weight: 600;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      select {
+        appearance: none;
+        -webkit-appearance: none;
+        background:
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%239aa4b8' d='M1 1l5 5 5-5'/%3E%3C/svg%3E")
+            no-repeat right 12px center,
+          var(--surface-2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 9px 36px 9px 12px;
+        font-size: 14px;
+        min-width: 240px;
+        cursor: pointer;
+      }
+      select:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+      esp-web-install-button i {
+        color: var(--muted);
+      }
+
+      /* Products */
+      .projects {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin: 8px 0 8px;
+      }
+      .project {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-width: 220px;
+        padding: 14px 18px;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        color: var(--text);
+        transition:
+          border-color 0.15s,
+          transform 0.15s;
+      }
+      .project:hover {
+        text-decoration: none;
+        border-color: var(--accent);
+        transform: translateY(-2px);
+      }
+      .project .logo {
+        width: 48px;
+        height: 48px;
+        border-radius: 10px;
+        background: #f2f5fa;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+      }
+      .project .logo img {
+        width: 34px;
+        height: 34px;
+        object-fit: contain;
+      }
+      .project .name {
+        font-weight: 600;
+      }
+
+      /* Screenshots: compact thumbnails, click for full size */
+      .shots {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin: 16px 0 4px;
       }
       .screenshot {
-        text-align: center;
+        margin: 0;
+        flex: 0 1 auto;
+      }
+      .screenshot a {
+        display: block;
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        transition: border-color 0.15s;
+      }
+      .screenshot a:hover {
+        border-color: var(--accent);
       }
       .screenshot img {
-        max-width: 100%;
-        box-shadow: rgb(0 0 0 / 20%) 0px 2px 1px -1px,
-          rgb(0 0 0 / 14%) 0px 1px 1px 0px, rgb(0 0 0 / 12%) 0px 1px 3px 0px;
-        border-radius: 4px;
-      }
-      .screenshot i {
-        margin-top: 4px;
         display: block;
+        height: 200px;
+        width: auto;
+        max-width: 100%;
+        object-fit: cover;
+        object-position: top left;
       }
-      .videoWrapper {
-        position: relative;
-        padding-bottom: 56.25%; /* 16:9 */
-        height: 0;
-        margin-bottom: 25px;
-        background: #ccc;
+      .screenshot figcaption {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 6px;
       }
+
+      /* Steps, notes, tables */
+      .note {
+        border-left: 3px solid var(--accent);
+        background: rgb(62 166 255 / 7%);
+        border-radius: 0 10px 10px 0;
+        padding: 10px 14px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      td {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border);
+        color: #c9d1e0;
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      tr:nth-child(odd) td {
+        background: var(--surface-2);
+      }
+
+      .footer {
+        margin-top: 40px;
+        padding-top: 24px;
+        border-top: 1px solid var(--border);
+        text-align: center;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
       .hidden {
         display: none;
       }
-      .content pre {
-        display: block;
-        padding-left: 8px;
-        overflow-y: scroll;
-      }
-      .footer {
-        margin-top: 24px;
-        border-top: 1px solid #ccc;
-        padding-top: 24px;
-        text-align: center;
-      }
-      .footer .initiative {
-        font-style: italic;
-        margin-top: 16px;
-      }
-      table {
-        border-spacing: 0;
-      }
-      td {
-        padding: 8px;
-        border-bottom: 1px solid #ccc;
-      }
-      @media (prefers-color-scheme: dark) {
-        body {
-          background-color: #333;
-          color: #fff;
+
+      @media (max-width: 640px) {
+        .nav-links {
+          display: none;
         }
-        a {
-          color: #58a6ff;
+        .card {
+          padding: 4px 18px 18px;
+        }
+        .screenshot img {
+          height: 160px;
         }
       }
     </style>
@@ -140,226 +441,265 @@
     </script>
   </head>
   <body>
-    <div class="content">
-      <h1>ESP Web Tools next generation</h1>
-      <p>
-        User friendly tools to manage ESP8266 and ESP32 devices in the browser on <strong>Desktop and Android</strong>:
-      </p>
-      <ul>
-        <li>Install &amp; update firmware</li>
-        <li>Connect device to the Wi-Fi network</li>
-        <li>Visit the device's hosted web interface</li>
-        <li>Access logs and send terminal commands</li>
-        <li>
-          Add devices to
-          <a href="https://www.home-assistant.io">Home Assistant</a>
-        </li>
-        <li>
-          <strong>🆕 Manage LittleFS filesystems</strong> - Upload, download, and organize files
-        </li>
-        <li>Flashing from Android mobile devices</li>
-      </ul>
-
-      <h2 id="demo">Try a live demo</h2>
-      <p>
-        This demo will install
-        <a href="https://esphome.io">ESPHome</a>. To get started, connect an ESP
-        device to your computer and hit the button:
-      </p>
-      <p>
-        <label for="baudRate" style="font-weight: 600;">Flash Speed:</label>
-        <select id="baudRate" style="padding: 8px 12px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; cursor: pointer; min-width: 200px; margin-left: 10px;">
-          <option value="">115200 Baud (Default)</option>
-          <option value="230400">230400 Baud</option>
-          <option value="460800">460800 Baud</option>
-          <option value="921600">921600 Baud</option>
-          <option value="1500000">1500000 Baud</option>
-          <option value="2000000" selected>2000000 Baud (Recommended)</option>
-        </select>
-      </p>
-      <esp-web-install-button
-        id="installButton"
-        manifest="https://firmware.esphome.io/esphome-web/manifest.json"
-        baud-rate="2000000"
-      >
-        <i slot="unsupported">
-          The demo is not available because your browser does not support Web
-          Serial. Open this page in Google Chrome or Microsoft Edge instead<span
-            class="not-supported-i hidden"
-          >
-            (but not on your iOS device)</span
-          >.
-        </i>
-      </esp-web-install-button>
-
-      <h2 id="used-by">Products using Tasmota ESP Web Tools</h2>
-      <div class="projects">
-        <a
-          href="https://arendst.github.io/Tasmota-firmware/"
-          target="_blank"
-          class="project"
-        >
-          <div class="logo">
-            <img src="static/logos/tasmota.svg" alt="Tasmota logo" />
-          </div>
-          <div class="name">Tasmota</div>
-        </a>
-        <a href="https://td-er.nl/ESPEasy/" target="_blank" class="project">
-          <div class="logo">
-            <img src="static/logos/espeasy.png" alt="ESPEasy logo" />
-          </div>
-          <div class="name">ESPEasy</div>
-        </a>
+    <nav class="nav">
+      <div class="nav-inner">
+        <a class="brand" href="#">ESP Web Tools <span>NG</span></a>
+        <div class="nav-links">
+          <a href="#demo">Demo</a>
+          <a href="#used-by">Products</a>
+          <a href="#how-it-works">How it works</a>
+          <a href="#add-website">Integrate</a>
+          <a href="#manifest">Manifest</a>
+          <a href="https://github.com/jason2866/esp-web-tools">GitHub</a>
+        </div>
       </div>
+    </nav>
 
-      <h2>How it works</h2>
-      <p>
-        ESP Web Tools works by combining
-        <a href="https://developer.mozilla.org/docs/Web/API/Web_Serial_API"
-          >Web Serial</a
-        >, <a href="https://www.improv-wifi.com/">Improv Wi-Fi</a> (optional),
-        and a manifest which describes the firmware. ESP Web Tools detects the
-        chipset of the connected ESP device and automatically selects the right
-        firmware variant from the manifest.
-      </p>
-      <p>
-        Web Serial is available in Mozilla Firefox, Google Chrome and Microsoft Edge
-        browsers<span class="not-supported-i hidden">
-          (but not on your iOS device)</span
-        >. <strong>Android is now fully supported</strong> using WebUSB with Chrome and USB OTG.
-      </p>
+    <div class="content">
+      <header class="hero">
+        <span class="eyebrow">ESP8266 · ESP32 · Web Serial · WebUSB</span>
+        <h1>ESP Web Tools <span class="grad">next generation</span></h1>
+        <p class="lead">
+          User friendly tools to manage ESP8266 and ESP32 devices in the
+          browser on <strong>Desktop and Android</strong>:
+        </p>
+        <ul class="features">
+          <li>Install &amp; update firmware</li>
+          <li>Connect device to the Wi-Fi network</li>
+          <li>Visit the device's hosted web interface</li>
+          <li>Access logs and send terminal commands</li>
+          <li>
+            Add devices to
+            <a href="https://www.home-assistant.io">Home Assistant</a>
+          </li>
+          <li>
+            <span class="badge">NEW</span><strong>Manage LittleFS filesystems</strong>
+            - Upload, download, and organize files
+          </li>
+          <li>Flashing from Android mobile devices</li>
+        </ul>
+      </header>
 
-      <h3 id="improv">Configuring Wi-Fi</h3>
-      <p>
-        ESP Web Tools supports the
-        <a href="https://www.improv-wifi.com/serial"
-          >Improv Wi-Fi serial standard</a
-        >. This is an open standard to allow configuring Wi-Fi via the serial
-        port.
-      </p>
-      <p>
-        If the firmware supports Improv, a user will be asked to connect the
-        device to the network after installing the firmware. Once connected, the
-        device can send the user to a URL to finish configuration. For example,
-        this can be a link to the device's IP address where it serves a local
-        UI.
-      </p>
-      <p>
-        At any time in the future a user can use ESP Web Tools to find the
-        device link or to reconfigure the Wi-Fi settings without doing a
-        reinstall.
-      </p>
-      <p class="screenshot">
-        <img
-          src="./static/screenshots/dashboard.png"
-          alt="Screenshot showing ESP Web Tools dialog offering visting the device, adding it to Home Assistant, change Wi-Fi, show logs and console and reset data."
-        />
-        <i>Screenshot showing the ESP Web Tools interface</i>
-      </p>
-
-      <h3 id="logs">Viewing logs & sending commands</h3>
-      <p>
-        ESP Web Tools allows users to open a serial console to see the logs and
-        send commands.
-      </p>
-      <p class="screenshot">
-        <img
-          src="./static/screenshots/logs.png"
-          alt="Screenshot showing ESP Web Tools dialog with a console showing ESPHome logs and a terminal prompt to sent commands."
-        />
-        <i>Screenshot showing the ESP Web Tools logs & console</i>
-      </p>
-
-      <h2 id="add-website">Adding ESP Web Tools to your website</h2>
-      <p>
-        To add this to your own website, you need to include the ESP Web Tools
-        JavaScript files on your website, create a manifest file and add the ESP
-        Web Tools button HTML.
-      </p>
-      <p>
-        <a href="https://tasmota.github.io/install/"
-          >Click here to see a full example.</a
+      <section class="card">
+        <h2 id="demo">Try a live demo</h2>
+        <p>
+          This demo will install
+          <a href="https://esphome.io">ESPHome</a>. To get started, connect an
+          ESP device to your computer and hit the button:
+        </p>
+        <div class="demo-controls">
+          <label for="baudRate">Flash Speed</label>
+          <select id="baudRate">
+            <option value="">115200 Baud (Default)</option>
+            <option value="230400">230400 Baud</option>
+            <option value="460800">460800 Baud</option>
+            <option value="921600">921600 Baud</option>
+            <option value="1500000">1500000 Baud</option>
+            <option value="2000000" selected>2000000 Baud (Recommended)</option>
+          </select>
+        </div>
+        <esp-web-install-button
+          id="installButton"
+          manifest="https://firmware.esphome.io/esphome-web/manifest.json"
+          baud-rate="2000000"
         >
-      </p>
-      <p>
-        <b>Step 1:</b> Load ESP Web Tools JavaScript on your website by adding
-        the following HTML snippet.
-      </p>
-      <pre>
+          <i slot="unsupported">
+            The demo is not available because your browser does not support Web
+            Serial. Open this page in Google Chrome or Microsoft Edge instead<span
+              class="not-supported-i hidden"
+            >
+              (but not on your iOS device)</span
+            >.
+          </i>
+        </esp-web-install-button>
+      </section>
+
+      <section class="card">
+        <h2 id="used-by">Products using Tasmota ESP Web Tools</h2>
+        <div class="projects">
+          <a
+            href="https://arendst.github.io/Tasmota-firmware/"
+            target="_blank"
+            class="project"
+          >
+            <div class="logo">
+              <img src="static/logos/tasmota.svg" alt="Tasmota logo" />
+            </div>
+            <div class="name">Tasmota</div>
+          </a>
+          <a href="https://td-er.nl/ESPEasy/" target="_blank" class="project">
+            <div class="logo">
+              <img src="static/logos/espeasy.png" alt="ESPEasy logo" />
+            </div>
+            <div class="name">ESPEasy</div>
+          </a>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 id="how-it-works">How it works</h2>
+        <p>
+          ESP Web Tools works by combining
+          <a href="https://developer.mozilla.org/docs/Web/API/Web_Serial_API"
+            >Web Serial</a
+          >, <a href="https://www.improv-wifi.com/">Improv Wi-Fi</a> (optional),
+          and a manifest which describes the firmware. ESP Web Tools detects the
+          chipset of the connected ESP device and automatically selects the
+          right firmware variant from the manifest.
+        </p>
+        <p>
+          Web Serial is available in Mozilla Firefox, Google Chrome and
+          Microsoft Edge browsers<span class="not-supported-i hidden">
+            (but not on your iOS device)</span
+          >. <strong>Android is now fully supported</strong> using WebUSB with
+          Chrome and USB OTG.
+        </p>
+
+        <h3 id="improv">Configuring Wi-Fi</h3>
+        <p>
+          ESP Web Tools supports the
+          <a href="https://www.improv-wifi.com/serial"
+            >Improv Wi-Fi serial standard</a
+          >. This is an open standard to allow configuring Wi-Fi via the serial
+          port.
+        </p>
+        <p>
+          If the firmware supports Improv, a user will be asked to connect the
+          device to the network after installing the firmware. Once connected,
+          the device can send the user to a URL to finish configuration. For
+          example, this can be a link to the device's IP address where it serves
+          a local UI.
+        </p>
+        <p>
+          At any time in the future a user can use ESP Web Tools to find the
+          device link or to reconfigure the Wi-Fi settings without doing a
+          reinstall.
+        </p>
+
+        <h3 id="logs">Viewing logs &amp; sending commands</h3>
+        <p>
+          ESP Web Tools allows users to open a serial console to see the logs
+          and send commands.
+        </p>
+
+        <div class="shots">
+          <figure class="screenshot">
+            <a href="./static/screenshots/dashboard.png" target="_blank">
+              <img
+                src="./static/screenshots/dashboard.png"
+                alt="Screenshot showing ESP Web Tools dialog offering visting the device, adding it to Home Assistant, change Wi-Fi, show logs and console and reset data."
+                loading="lazy"
+              />
+            </a>
+            <figcaption>ESP Web Tools interface</figcaption>
+          </figure>
+          <figure class="screenshot">
+            <a href="./static/screenshots/logs.png" target="_blank">
+              <img
+                src="./static/screenshots/logs.png"
+                alt="Screenshot showing ESP Web Tools dialog with a console showing ESPHome logs and a terminal prompt to sent commands."
+                loading="lazy"
+              />
+            </a>
+            <figcaption>Logs &amp; console</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 id="add-website">Adding ESP Web Tools to your website</h2>
+        <p>
+          To add this to your own website, you need to include the ESP Web Tools
+          JavaScript files on your website, create a manifest file and add the
+          ESP Web Tools button HTML.
+        </p>
+        <p>
+          <a href="https://tasmota.github.io/install/"
+            >Click here to see a full example.</a
+          >
+        </p>
+        <p>
+          <b>Step 1:</b> Load ESP Web Tools JavaScript on your website by adding
+          the following HTML snippet.
+        </p>
+        <pre>
 &lt;script
   type="module"
   src="https://unpkg.com/tasmota-esp-web-tools/dist/web/install-button.js?module"
 >&lt;/script></pre
-      >
-      <p>
-        (If you prefer to locally host the JavaScript,
-        <a href="https://unpkg.com/browse/tasmota-esp-web-tools/dist/web/"
-          >download it here</a
-        >)
-      </p>
-      <p>
-        <b>Step 2:</b> Find a place on your page where you want the button to
-        appear and include the following bit of HTML. Update the
-        <code>manifest</code> attribute to point at your manifest file.
-      </p>
-      <pre>
+        >
+        <p>
+          (If you prefer to locally host the JavaScript,
+          <a href="https://unpkg.com/browse/tasmota-esp-web-tools/dist/web/"
+            >download it here</a
+          >)
+        </p>
+        <p>
+          <b>Step 2:</b> Find a place on your page where you want the button to
+          appear and include the following bit of HTML. Update the
+          <code>manifest</code> attribute to point at your manifest file.
+        </p>
+        <pre>
 &lt;esp-web-install-button
   manifest="https://firmware.esphome.io/esphome-web/manifest.json"
 >&lt;/esp-web-install-button></pre
-      >
-      <p>
-        <b>Optional:</b> Configure flash speed (baud rate) for faster flashing.
-        By default, 115200 baud is used for maximum compatibility. You can increase
-        the speed by adding the <code>baud-rate</code> attribute:
-      </p>
-      <pre>
+        >
+        <p>
+          <b>Optional:</b> Configure flash speed (baud rate) for faster
+          flashing. By default, 115200 baud is used for maximum compatibility.
+          You can increase the speed by adding the <code>baud-rate</code>
+          attribute:
+        </p>
+        <pre>
 &lt;esp-web-install-button
   manifest="https://firmware.esphome.io/esphome-web/manifest.json"
   baud-rate="2000000"
 >&lt;/esp-web-install-button></pre
-      >
-      <p>
-        Available baud rates: <code>230400</code>, <code>460800</code>, 
-        <code>921600</code>, <code>1500000</code>, <code>2000000</code> (recommended for modern chips).
-        Higher speeds are ~17x faster but require compatible USB-Serial chips.
-      </p>
-      <p>
-        <b>Note:</b> ESP Web Tools requires that your website is served over
-        <code>https://</code> to work. This is a Web Serial security
-        requirement.
-      </p>
-      <p>
-        If your manifest or the firmware files are hosted on another server,
-        make sure you configure
-        <a href="https://developer.mozilla.org/docs/Web/HTTP/CORS"
-          >the CORS-headers</a
         >
-        such that your website is allowed to fetch those files by adding the
-        header
-        <code
-          >Access-Control-Allow-Origin: https://domain-of-your-website.com</code
-        >.
-      </p>
+        <p>
+          Available baud rates: <code>230400</code>, <code>460800</code>,
+          <code>921600</code>, <code>1500000</code>, <code>2000000</code>
+          (recommended for modern chips). Higher speeds are ~17x faster but
+          require compatible USB-Serial chips.
+        </p>
+        <p class="note">
+          <b>Note:</b> ESP Web Tools requires that your website is served over
+          <code>https://</code> to work. This is a Web Serial security
+          requirement.
+        </p>
+        <p>
+          If your manifest or the firmware files are hosted on another server,
+          make sure you configure
+          <a href="https://developer.mozilla.org/docs/Web/HTTP/CORS"
+            >the CORS-headers</a
+          >
+          such that your website is allowed to fetch those files by adding the
+          header
+          <code
+            >Access-Control-Allow-Origin: https://domain-of-your-website.com</code
+          >.
+        </p>
+        <p>
+          ESP Web Tools can also be integrated in your projects by installing it
+          <a href="https://www.npmjs.com/package/tasmota-esp-web-tools"
+            >via NPM</a
+          >.
+        </p>
 
-      <p>
-        ESP Web Tools can also be integrated in your projects by installing it
-        <a href="https://www.npmjs.com/package/tasmota-esp-web-tools">via NPM</a
-        >.
-      </p>
-      <h3 id="preparing-firmware">Preparing your firmware</h3>
-      <p>
-        ESP32 firmware is split into 4 different files. When these files are
-        installed using the command-line tool <code>esptool</code>, it will
-        patch flash frequency, flash size and flash mode to match the target
-        device. ESP Web Tools is not able to do this on the fly, so you will
-        need to use <code>esptool</code> to create the single binary file and
-        use that with ESP Web Tools.
-      </p>
-      <p>
-        Create a single binary using <code>esptool</code> with the following
-        command:
-      </p>
-      <pre>
+        <h3 id="preparing-firmware">Preparing your firmware</h3>
+        <p>
+          ESP32 firmware is split into 4 different files. When these files are
+          installed using the command-line tool <code>esptool</code>, it will
+          patch flash frequency, flash size and flash mode to match the target
+          device. ESP Web Tools is not able to do this on the fly, so you will
+          need to use <code>esptool</code> to create the single binary file and
+          use that with ESP Web Tools.
+        </p>
+        <p>
+          Create a single binary using <code>esptool</code> with the following
+          command:
+        </p>
+        <pre>
 esptool --chip esp32 merge-bin \
   -o merged-firmware.bin \
   --flash-mode dio \
@@ -369,25 +709,26 @@ esptool --chip esp32 merge-bin \
   0x8000 partitions.bin \
   0xe000 boot.bin \
   0x10000 your_app.bin</pre
-      >
-      <p>
-        If your memory type is <code>opi_opi</code> or <code>opi_qspi</code>,
-        set your flash mode to be <code>dout</code>. Else, if your flash mode is
-        <code>qio</code> or <code>qout</code>, override your flash mode to be
-        <code>dio</code>.
-      </p>
-      <h3 id="manifest">Creating your manifest</h3>
-      <p>
-        Manifests describe the firmware that you want to offer the user to
-        install. It allows specifying different builds for the different types
-        of ESP devices. Current supported chip families are
-        <code>ESP8266</code>, <code>ESP32</code>, <code>ESP32-C2</code>,
-        <code>ESP32-C3</code>, <code>ESP32-C5</code>, <code>ESP32-C6</code>,
-        <code>ESP32-C61</code>, <code>ESP32-S2</code>, <code>ESP32-S3</code>,
-        <code>ESP32-H2</code> and <code>ESP32-P4</code>.
-        The correct build will be automatically selected based on type of the connected device.
-      </p>
-      <pre>
+        >
+        <p>
+          If your memory type is <code>opi_opi</code> or <code>opi_qspi</code>,
+          set your flash mode to be <code>dout</code>. Else, if your flash mode
+          is <code>qio</code> or <code>qout</code>, override your flash mode to
+          be <code>dio</code>.
+        </p>
+
+        <h3 id="manifest">Creating your manifest</h3>
+        <p>
+          Manifests describe the firmware that you want to offer the user to
+          install. It allows specifying different builds for the different types
+          of ESP devices. Current supported chip families are
+          <code>ESP8266</code>, <code>ESP32</code>, <code>ESP32-C2</code>,
+          <code>ESP32-C3</code>, <code>ESP32-C5</code>, <code>ESP32-C6</code>,
+          <code>ESP32-C61</code>, <code>ESP32-S2</code>, <code>ESP32-S3</code>,
+          <code>ESP32-H2</code> and <code>ESP32-P4</code>. The correct build
+          will be automatically selected based on type of the connected device.
+        </p>
+        <pre>
 {
   "name": "ESPHome",
   "version": "2021.11.0",
@@ -409,56 +750,56 @@ esptool --chip esp32 merge-bin \
     }
   ]
 }</pre
-      >
-      <p>
-        Each build contains a list of parts to be installed to the ESP device.
-        Each part consists of a path to the file and an offset on the flash
-        where it should be installed. Part paths are resolved relative to the
-        path of the manifest, but can also be URLs to other hosts.
-      </p>
-      <p>
-        If your firmware is supported by Home Assistant, you can add the
-        optional key <code>home_assistant_domain</code>. If present, ESP Web
-        Tools will link the user to add this device to Home Assistant.
-      </p>
-      <p>
-        By default a new installation will erase all data before installation.
-        If you want to leave this choice to the user, set the optional manifest
-        key
-        <code>new_install_prompt_erase</code> to <code>true</code>. ESP Web
-        Tools offers users a new installation if it is unable to detect the
-        current firmware of the device (via Improv Serial) or if the detected
-        firmware does not match the name specififed in the manifest.
-      </p>
-      <p>
-        When a firmware is first installed on a device, it might need to do some
-        time consuming tasks like initializing the file system. By default ESP
-        Web Tools will wait 10 seconds to receive an Improv Serial response to
-        indicate that the boot is completed. You can increase this timeout by
-        setting the optional manifest key
-        <code>new_install_improv_wait_time</code> to the number of seconds to
-        wait. Set to <code>0</code> to disable Improv Serial detection.
-      </p>
-      <p>
-        If your product accepts donations you can add
-        <code>funding_url</code> to your manifest. This allows you to link to
-        your page explaining the user how they can fund development. This link
-        is visible in the ESP Web Tools menu when connected to a device running
-        your firmware (as detected via Improv).
-      </p>
-      <p>
-        ESP Web Tools allows you to provide your own check if the device is
-        running the same firmware as specified in the manifest. This check can
-        be setting the <code>overrides</code> property on
-        <code>&lt;esp-web-install-button&gt;</code>. The value is an object
-        containing a
-        <code>checkSameFirmware(manifest, improvInfo)</code> function. The
-        <code>manifest</code> parameter is your manifest and
-        <code>improvInfo</code> is the information returned from Improv:
-        <code>{ name, firmware, version, chipFamily }</code>. This check is only
-        called if the device firmware was detected via Improv.
-      </p>
-      <pre>
+        >
+        <p>
+          Each build contains a list of parts to be installed to the ESP device.
+          Each part consists of a path to the file and an offset on the flash
+          where it should be installed. Part paths are resolved relative to the
+          path of the manifest, but can also be URLs to other hosts.
+        </p>
+        <p>
+          If your firmware is supported by Home Assistant, you can add the
+          optional key <code>home_assistant_domain</code>. If present, ESP Web
+          Tools will link the user to add this device to Home Assistant.
+        </p>
+        <p>
+          By default a new installation will erase all data before
+          installation. If you want to leave this choice to the user, set the
+          optional manifest key
+          <code>new_install_prompt_erase</code> to <code>true</code>. ESP Web
+          Tools offers users a new installation if it is unable to detect the
+          current firmware of the device (via Improv Serial) or if the detected
+          firmware does not match the name specififed in the manifest.
+        </p>
+        <p>
+          When a firmware is first installed on a device, it might need to do
+          some time consuming tasks like initializing the file system. By
+          default ESP Web Tools will wait 10 seconds to receive an Improv Serial
+          response to indicate that the boot is completed. You can increase this
+          timeout by setting the optional manifest key
+          <code>new_install_improv_wait_time</code> to the number of seconds to
+          wait. Set to <code>0</code> to disable Improv Serial detection.
+        </p>
+        <p>
+          If your product accepts donations you can add
+          <code>funding_url</code> to your manifest. This allows you to link to
+          your page explaining the user how they can fund development. This link
+          is visible in the ESP Web Tools menu when connected to a device
+          running your firmware (as detected via Improv).
+        </p>
+        <p>
+          ESP Web Tools allows you to provide your own check if the device is
+          running the same firmware as specified in the manifest. This check can
+          be setting the <code>overrides</code> property on
+          <code>&lt;esp-web-install-button&gt;</code>. The value is an object
+          containing a
+          <code>checkSameFirmware(manifest, improvInfo)</code> function. The
+          <code>manifest</code> parameter is your manifest and
+          <code>improvInfo</code> is the information returned from Improv:
+          <code>{ name, firmware, version, chipFamily }</code>. This check is
+          only called if the device firmware was detected via Improv.
+        </p>
+        <pre>
 const button = document.querySelector('esp-web-install-button');
 button.overrides = {
   checkSameFirmware(manifest, improvInfo) {
@@ -467,72 +808,74 @@ button.overrides = {
     return manifestFirmware.includes(deviceFirmware);
   }
 };</pre
-      >
+        >
 
-      <h3 id="customize">Customizing the look and feel</h3>
-      <p>
-        You can change the colors of the default UI elements with CSS custom
-        properties (variables), the following variables are available:
-      </p>
-      <ul>
-        <li><code>--esp-tools-button-color</code></li>
-        <li><code>--esp-tools-button-text-color</code></li>
-      </ul>
-      <p>There are also some attributes that can be used for styling:</p>
-      <table>
-        <tr>
-          <td><code>install-supported</code></td>
-          <td>Added if installing firmware is supported</td>
-        </tr>
-        <tr>
-          <td>
-            <code>install-unsupported</code>
-          </td>
-          <td>Added if installing firmware is not supported</td>
-        </tr>
-      </table>
-      <h4>Replace the button and message with a custom one</h4>
-      <p>
-        You can replace both the activation button and the message that is shown
-        when the user uses an unsupported browser or non-secure context with
-        your own elements. This can be done using the <code>activate</code>,
-        <code>unsupported</code> and <code>not-allowed</code> slots:
-      </p>
-      <pre>
+        <h3 id="customize">Customizing the look and feel</h3>
+        <p>
+          You can change the colors of the default UI elements with CSS custom
+          properties (variables), the following variables are available:
+        </p>
+        <ul>
+          <li><code>--esp-tools-button-color</code></li>
+          <li><code>--esp-tools-button-text-color</code></li>
+        </ul>
+        <p>There are also some attributes that can be used for styling:</p>
+        <table>
+          <tr>
+            <td><code>install-supported</code></td>
+            <td>Added if installing firmware is supported</td>
+          </tr>
+          <tr>
+            <td>
+              <code>install-unsupported</code>
+            </td>
+            <td>Added if installing firmware is not supported</td>
+          </tr>
+        </table>
+        <h4>Replace the button and message with a custom one</h4>
+        <p>
+          You can replace both the activation button and the message that is
+          shown when the user uses an unsupported browser or non-secure context
+          with your own elements. This can be done using the
+          <code>activate</code>, <code>unsupported</code> and
+          <code>not-allowed</code> slots:
+        </p>
+        <pre>
 &lt;esp-web-install-button
   manifest="https://firmware.esphome.io/esphome-web/manifest.json"
 >
   &lt;button slot="activate">Custom install button&lt;/button>
   &lt;span slot="unsupported">Ah snap, your browser doesn't work!&lt;/span>
   &lt;span slot="not-allowed">Ah snap, you are not allowed to use this on HTTP!&lt;/span>
-&lt;/esp-web-install-button>
-    </pre
-      >
-      <div class="footer">
-        <div class="initiative">
-          ESP Web Tools is
-          <a href="https://github.com/jason2866/esp-web-tools">open source</a>
-        </div>
-      </div>
+&lt;/esp-web-install-button></pre
+        >
+      </section>
+
+      <footer class="footer">
+        ESP Web Tools is
+        <a href="https://github.com/jason2866/esp-web-tools">open source</a>
+      </footer>
     </div>
     <script>
       if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
-        document.querySelector(".not-supported-i").classList.remove("hidden");
+        document
+          .querySelectorAll(".not-supported-i")
+          .forEach((el) => el.classList.remove("hidden"));
       }
 
       // Baud rate selection
-      const baudRateSelect = document.getElementById('baudRate');
-      const installButton = document.getElementById('installButton');
+      const baudRateSelect = document.getElementById("baudRate");
+      const installButton = document.getElementById("installButton");
 
       if (baudRateSelect && installButton) {
-        baudRateSelect.addEventListener('change', function() {
+        baudRateSelect.addEventListener("change", function () {
           const selectedRate = this.value;
-          
+
           // Update install button
-          if (selectedRate === '') {
-            installButton.removeAttribute('baud-rate');
+          if (selectedRate === "") {
+            installButton.removeAttribute("baud-rate");
           } else {
-            installButton.setAttribute('baud-rate', selectedRate);
+            installButton.setAttribute("baud-rate", selectedRate);
           }
         });
       }
