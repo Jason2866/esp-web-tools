@@ -54,6 +54,16 @@ import { getChipFamilyName } from "./util/chip-family-name";
 const ERROR_ICON = warningIcon;
 const OK_ICON = checkCircleIcon;
 
+/**
+ * The device restarted with a new USB port (USB-OTG CDC entering its
+ * bootloader): the operation continues after the user selected the port.
+ */
+class PortReselectionNeeded extends Error {
+  constructor() {
+    super("USB port changed - select the new port to continue");
+  }
+}
+
 export class EwtInstallDialog extends LitElement {
   public esploader!: any; // ESPLoader instance from tasmota-webserial-esptool
 
@@ -135,6 +145,13 @@ export class EwtInstallDialog extends LitElement {
 
   // Track action to perform after port reconnection (for USB-JTAG/OTG devices)
   private _openConsoleAfterReconnect = false;
+  // Port reselection after a USB-OTG CDC device restarted into its bootloader
+  private _portSelectionTarget: "firmware" | "bootloader" = "firmware";
+  private _afterBootloaderReselect?: () => Promise<void>;
+  // Sync without a reset: the device already waits in its bootloader
+  private _connectWithoutReset = false;
+  // USB-OTG: resets sent to leave the ROM bootloader since Improv last answered
+  private _otgFirmwareResets = 0;
   private _visitDeviceAfterReconnect = false;
   private _addToHAAfterReconnect = false;
   private _changeWiFiAfterReconnect = false;
@@ -147,7 +164,11 @@ export class EwtInstallDialog extends LitElement {
       );
 
       // Ensure baudrate is set even if stub already exists
-      if (this.baudRate && this.baudRate > 115200) {
+      if (
+        this.baudRate &&
+        this.baudRate > 115200 &&
+        this._canChangeBaudrate()
+      ) {
         const currentBaud = this._espStub.currentBaudRate || 115200;
         if (currentBaud !== this.baudRate) {
           this.logger.log(
@@ -184,7 +205,9 @@ export class EwtInstallDialog extends LitElement {
             this.logger.log(`Retry attempt ${attempt}/2...`);
             await sleep(500); // Wait before retry
           }
-          await this.esploader.initialize();
+          await this.esploader.initialize({
+            noReset: this._connectWithoutReset,
+          });
           this.logger.log(`Found ${getChipFamilyName(this.esploader)}`);
           break; // Success!
         } catch (err: any) {
@@ -214,7 +237,7 @@ export class EwtInstallDialog extends LitElement {
     await this._probeFlashSize(espStub);
 
     // Set baudrate BEFORE any operations (use user-selected baudrate if available)
-    if (this.baudRate && this.baudRate > 115200) {
+    if (this.baudRate && this.baudRate > 115200 && this._canChangeBaudrate()) {
       this.logger.log(`Setting baudrate to ${this.baudRate}...`);
       try {
         // setBaudrate now supports CDC/JTAG on Android (WebUSB)
@@ -269,6 +292,49 @@ export class EwtInstallDialog extends LitElement {
     const isUsbJtag = await this.esploader.detectUsbConnectionType();
     this.logger.log(`USB-JTAG/OTG detection: ${isUsbJtag ? "YES" : "NO"}`);
     return isUsbJtag;
+  }
+
+  /**
+   * True for a native USB-OTG CDC port (TinyUSB, e.g. ESP32-S2): Espressif
+   * VID, but not the USB-Serial/JTAG peripheral (PID 0x1001).
+   */
+  private _isUsbOtgCdc(): boolean {
+    const { usbVendorId, usbProductId } = this._port.getInfo();
+    return usbVendorId === 0x303a && usbProductId !== 0x1001;
+  }
+
+  /**
+   * Reset into the firmware while the firmware is running (no bootloader).
+   *
+   * USB-OTG CDC (TinyUSB, as used by Arduino-ESP32 / Tasmota on the S2) has
+   * no line-controlled firmware reset: DTR/RTS can only reboot it into the
+   * bootloader (esptool sequence or 1200 baud). An RTS "reset" does nothing
+   * but drop DTR, and without DTR the firmware discards all output
+   * (tud_cdc_n_connected), so Improv and the console stay silent. For these
+   * devices only assert DTR (RTS low, which cannot advance the bootloader
+   * sequence).
+   */
+  private async _resetFirmware(): Promise<void> {
+    if (this._isUsbOtgCdc()) {
+      this.logger.log(
+        "USB-OTG CDC: no reset possible in firmware mode - asserting DTR",
+      );
+      await this._port.setSignals({
+        dataTerminalReady: true,
+        requestToSend: false,
+      });
+      return;
+    }
+    await this.esploader.hardReset(false);
+  }
+
+  /**
+   * A USB-OTG CDC port ignores the baud rate (data always runs at USB speed),
+   * and changing it closes and reopens the port, which makes the ESP32-S2
+   * drop off the bus. So the port keeps its baud rate there.
+   */
+  private _canChangeBaudrate(): boolean {
+    return !this._isUsbOtgCdc();
   }
 
   // Helper to check if device is WebUSB with external serial chip
@@ -343,7 +409,11 @@ export class EwtInstallDialog extends LitElement {
   // The ESP stub might be at higher baudrate (e.g., 460800) for flashing
   // Firmware console always runs at 115200
   private async _resetBaudrateForConsole() {
-    if (this._espStub && this._espStub.currentBaudRate !== 115200) {
+    if (
+      this._espStub &&
+      this._espStub.currentBaudRate !== 115200 &&
+      this._canChangeBaudrate()
+    ) {
       this.logger.log(
         `Resetting baudrate from ${this._espStub.currentBaudRate} to 115200`,
       );
@@ -360,7 +430,94 @@ export class EwtInstallDialog extends LitElement {
 
   // Helper to prepare ESP for flash operations after Improv check
   // Resets to bootloader mode and loads stub
-  private async _prepareForFlashOperations() {
+  /**
+   * Restart USB-OTG CDC firmware (TinyUSB, e.g. Tasmota on the ESP32-S2) into
+   * its bootloader with the 1200 baud touch that Arduino-ESP32 provides. The
+   * device then enumerates as a new USB port.
+   */
+  private async _rebootUsbOtgIntoBootloader() {
+    this.logger.log(
+      "USB-OTG CDC: restarting into bootloader (1200 baud touch)",
+    );
+    await this._releaseReaderWriter();
+    const port = this._port;
+    try {
+      await port.close();
+    } catch (err: any) {
+      this.logger.log(`Port close before 1200 baud touch: ${err.message}`);
+    }
+    try {
+      await port.open({ baudRate: 1200 });
+      await sleep(100);
+      await port.close();
+    } catch (err: any) {
+      // The device may already have dropped off the bus
+      this.logger.log(`1200 baud touch: ${err.message}`);
+    }
+    try {
+      await port.forget();
+    } catch (err: any) {
+      this.logger.log(`Port forget failed: ${err.message}`);
+    }
+    this._espStub = undefined;
+    this.esploader.IS_STUB = false;
+    this.esploader.chipFamily = undefined;
+    this.esploader._reader = undefined;
+    this.logger.log("Waiting for user to select the bootloader port");
+  }
+
+  /** Connect to the bootloader on the newly selected port and go on. */
+  private async _continueInBootloader() {
+    this.logger.log("Connecting to bootloader on the new port...");
+    this._state = "DASHBOARD";
+    this._improvChecked = false; // Shows "Connecting" while we sync
+    this.requestUpdate();
+
+    // The device already waits in its bootloader. A reset would make the
+    // USB-OTG port re-enumerate again, so only sync with it.
+    this._connectWithoutReset = true;
+    try {
+      await this._ensureStub();
+    } catch (err: any) {
+      this._busy = false;
+      this._state = "ERROR";
+      this._error = `Failed to connect to bootloader: ${err.message}`;
+      return;
+    } finally {
+      this._connectWithoutReset = false;
+    }
+
+    this._busy = false;
+    const action = this._afterBootloaderReselect;
+    this._afterBootloaderReselect = undefined;
+    if (action) {
+      await action();
+    } else {
+      this._state = "DASHBOARD";
+    }
+  }
+
+  private async _prepareForFlashOperations(
+    afterReselect?: () => Promise<void>,
+  ) {
+    if (this._isUsbOtgCdc()) {
+      if (this._isInBootloaderMode() && this._espStub) {
+        // Already in the bootloader with a running stub: another reset would
+        // make the USB-OTG port re-enumerate again.
+        this.logger.log("USB-OTG CDC: already in bootloader mode");
+        return;
+      }
+      if (!this._isInBootloaderMode()) {
+        await this._rebootUsbOtgIntoBootloader();
+        this._afterBootloaderReselect = afterReselect;
+        this._portSelectionTarget = "bootloader";
+        this._state = "REQUEST_PORT_SELECTION";
+        this._error = "";
+        this._busy = false;
+        throw new PortReselectionNeeded();
+      }
+    }
+
     // Reset ESP to BOOTLOADER mode for flash operations
     await this._resetToBootloaderAndReleaseLocks();
 
@@ -377,6 +534,30 @@ export class EwtInstallDialog extends LitElement {
     this.logger.log("ESP reset, stub loaded - ready for flash operations");
   }
 
+  /**
+   * Reset a USB-JTAG/OTG device from its bootloader into the firmware, then
+   * forget the old port so the browser does not offer it again.
+   * The order matters: the reset sends commands to the bootloader and needs
+   * the open port with its read loop. Releasing the reader or forgetting the
+   * port first closes it, and the library then skips the reset.
+   */
+  private async _resetToFirmwareAndForgetPort() {
+    const oldPort = this._port;
+    if (this._isUsbOtgCdc()) this._otgFirmwareResets++;
+    try {
+      await this.esploader.resetToFirmware();
+      this.logger.log("Device reset to firmware mode - port closed");
+    } catch (err: any) {
+      this.logger.debug(`Reset to firmware error (expected): ${err.message}`);
+    }
+    try {
+      await oldPort.forget();
+      this.logger.log("Old port forgotten");
+    } catch (forgetErr: any) {
+      this.logger.log(`Port forget failed: ${forgetErr.message}`);
+    }
+  }
+
   // Helper to handle post-flash cleanup and Improv re-initialization
   // Called when flash operation completes successfully
   private async _handleFlashComplete() {
@@ -389,24 +570,7 @@ export class EwtInstallDialog extends LitElement {
       // Then user must select new port (User Gesture) and we test Improv
       this.logger.log("USB-JTAG/OTG device - resetting to firmware mode");
 
-      // CRITICAL: Release locks BEFORE resetToFirmware()
-      await this._releaseReaderWriter();
-
-      // CRITICAL: Forget the old port so browser doesn't show it in selection
-      try {
-        await this._port.forget();
-        this.logger.log("Old port forgotten");
-      } catch (forgetErr: any) {
-        this.logger.log(`Port forget failed: ${forgetErr.message}`);
-      }
-
-      try {
-        // Use resetToFirmware() method close the port and device will reboot to firmware
-        await this.esploader.resetToFirmware();
-        this.logger.log("Device reset to firmware mode - port closed");
-      } catch (err: any) {
-        this.logger.debug(`Reset to firmware error (expected): ${err.message}`);
-      }
+      await this._resetToFirmwareAndForgetPort();
 
       // Reset ESP state
       await sleep(100);
@@ -479,7 +643,7 @@ export class EwtInstallDialog extends LitElement {
 
     // Call hardReset BEFORE releasing locks (so it can communicate)
     try {
-      await this.esploader.hardReset(false);
+      await this._resetFirmware();
       this.logger.log("Device reset sent");
     } catch (err) {
       this.logger.log("Reset error (expected):", err);
@@ -648,7 +812,11 @@ export class EwtInstallDialog extends LitElement {
     const heading = "Select Port";
     const content = html`
       <ewt-page-message
-        .label=${"Device has been reset to firmware mode. The USB port has changed. Please click the button below to select the new port."}
+        .label=${
+          this._portSelectionTarget === "bootloader"
+            ? "Device has restarted into its bootloader. The USB port has changed. Please click the button below to select the new port."
+            : "Device has been reset to firmware mode. The USB port has changed. Please click the button below to select the new port."
+        }
       ></ewt-page-message>
       <ew-text-button
         slot="actions"
@@ -840,7 +1008,7 @@ export class EwtInstallDialog extends LitElement {
                         await this._releaseReaderWriter();
 
                         // Reset device
-                        await this.esploader.hardReset(false);
+                        await this._resetFirmware();
                         this.logger.log("Device reset completed");
 
                         // CRITICAL: hardReset consumes streams, recreate them
@@ -1028,10 +1196,17 @@ export class EwtInstallDialog extends LitElement {
               "Preparing device for filesystem operations (switching to bootloader mode)...",
             );
 
+            const openPartitions = async () => {
+              this._state = "PARTITIONS";
+              this._readPartitionTable();
+            };
             try {
-              await this._prepareForFlashOperations();
+              await this._prepareForFlashOperations(openPartitions);
               await this._ensureStub();
             } catch (err: any) {
+              if (err instanceof PortReselectionNeeded) {
+                return;
+              }
               this.logger.log(
                 `Failed to prepare for filesystem: ${err.message}`,
               );
@@ -1222,10 +1397,17 @@ export class EwtInstallDialog extends LitElement {
               "Preparing device for filesystem operations (switching to bootloader mode)...",
             );
 
+            const openPartitions = async () => {
+              this._state = "PARTITIONS";
+              this._readPartitionTable();
+            };
             try {
-              await this._prepareForFlashOperations();
+              await this._prepareForFlashOperations(openPartitions);
               await this._ensureStub();
             } catch (err: any) {
+              if (err instanceof PortReselectionNeeded) {
+                return;
+              }
               this.logger.log(
                 `Failed to prepare for filesystem: ${err.message}`,
               );
@@ -1758,7 +1940,7 @@ export class EwtInstallDialog extends LitElement {
       <ew-console
         .port=${this._port}
         .logger=${this.logger}
-        .onReset=${async () => await this.esploader.hardReset(false)}
+        .onReset=${async () => await this._resetFirmware()}
       ></ew-console>
       <ew-text-button
         slot="actions"
@@ -2240,7 +2422,8 @@ export class EwtInstallDialog extends LitElement {
 
     // Check if device is in bootloader mode
     // If yes, switch to firmware mode first (needed for Improv)
-    const inBootloaderMode = this.esploader.chipFamily !== null;
+    const inBootloaderMode = this._isInBootloaderMode();
+    let modeWasUnknown = false;
 
     if (inBootloaderMode) {
       this.logger.log(
@@ -2275,20 +2458,7 @@ export class EwtInstallDialog extends LitElement {
           const loaderToSave = this._espStub._parent || this._espStub;
           (this as any)._savedLoaderBeforeConsole = loaderToSave;
 
-          // CRITICAL: Release locks BEFORE calling resetToFirmware()
-          await this._releaseReaderWriter();
-
-          // CRITICAL: Forget the old port so browser doesn't show it in selection
-          try {
-            await this._port.forget();
-            this.logger.log("Old port forgotten");
-          } catch (forgetErr: any) {
-            this.logger.log(`Port forget failed: ${forgetErr.message}`);
-          }
-
-          // Use resetToFirmware() which handles WDT reset and port close
-          await this.esploader.resetToFirmware();
-          this.logger.log("Device reset to firmware mode - port closed");
+          await this._resetToFirmwareAndForgetPort();
         } catch (err: any) {
           this.logger.debug(
             `Reset to firmware error (expected): ${err.message}`,
@@ -2324,6 +2494,20 @@ export class EwtInstallDialog extends LitElement {
           this.logger.log(`Reset to firmware failed: ${err.message}`);
         }
       }
+    } else if (this.esploader.chipFamily === undefined) {
+      modeWasUnknown = true;
+      // First connect: the mode is unknown. Reset into the firmware for every
+      // MCU (the chip may still sit in its bootloader), then test Improv.
+      // No bootloader sync, so native USB devices keep their port. USB-OTG CDC
+      // firmware cannot be reset by the lines; see _resetFirmware().
+      this.logger.log("Connect - resetting device to firmware mode");
+
+      try {
+        await this._resetDeviceAndReleaseLocks();
+        await sleep(500); // Wait for firmware to start
+      } catch (err: any) {
+        this.logger.log(`Reset to firmware failed: ${err.message}`);
+      }
     } else {
       this.logger.log(
         "Device is already in FIRMWARE mode - ready for Improv test",
@@ -2354,6 +2538,67 @@ export class EwtInstallDialog extends LitElement {
 
     // Call Improv test with skipReset=true (already reset in _resetDeviceAndReleaseLocks)
     await this._testImprov(timeout, true);
+
+    // USB-OTG CDC cannot be reset into the firmware by the lines, so a device
+    // connected while waiting in its ROM bootloader (BOOT button, or left
+    // there earlier) stays there and cannot answer Improv. Look for the ROM;
+    // if it answers, run the normal bootloader -> firmware switch.
+    if (
+      modeWasUnknown &&
+      !this._improvSupported &&
+      this._isUsbOtgCdc() &&
+      (await this._probeRomBootloader())
+    ) {
+      this._improvChecked = false;
+      await this._initialize(justInstalled);
+    }
+  }
+
+  /**
+   * Sync with the ROM bootloader without any reset (USB-OTG CDC only, where a
+   * reset would make the port disappear). True if the ROM answered; the loader
+   * then knows the chip. False if not, e.g. firmware without Improv.
+   */
+  private async _probeRomBootloader(): Promise<boolean> {
+    this.logger.log(
+      "USB-OTG CDC: no Improv answer - checking for the ROM bootloader...",
+    );
+    try {
+      await this.esploader.initialize({ noReset: true });
+      this.logger.log(
+        `ROM bootloader found (${this.esploader.chipFamily}) - device was connected in download mode`,
+      );
+      return true;
+    } catch (err: any) {
+      this.logger.log(`No ROM bootloader: ${err.message}`);
+      this.esploader.chipFamily = null;
+      try {
+        await this._releaseReaderWriter();
+      } catch (releaseErr: any) {
+        this.logger.log(`Failed to recreate streams: ${releaseErr.message}`);
+      }
+      return false;
+    }
+  }
+
+  /**
+   * Whether the app has put the device into bootloader mode.
+   *
+   * chipFamily is set by initialize() (bootloader entered), null once the
+   * app has left bootloader mode again, and undefined while initialize() has
+   * not run yet. Only a set chipFamily means bootloader: on connect the device
+   * is reset into its firmware (see _initialize), and the bootloader is
+   * entered only when an operation needs it (_ensureStub() for install,
+   * partitions, LittleFS).
+   * Entering it up front would make native USB devices (e.g. ESP32-S2
+   * USB-OTG) re-enumerate, and the bootloader port would then be taken for
+   * the firmware port.
+   */
+  private _isInBootloaderMode(): boolean {
+    return (
+      this.esploader.chipFamily !== null &&
+      this.esploader.chipFamily !== undefined
+    );
   }
 
   /**
@@ -2367,7 +2612,7 @@ export class EwtInstallDialog extends LitElement {
     actionAfterReconnect:
       "console" | "visit" | "homeassistant" | "wifi" | null = null,
   ): Promise<boolean> {
-    const inBootloaderMode = this.esploader.chipFamily !== null;
+    const inBootloaderMode = this._isInBootloaderMode();
 
     if (!inBootloaderMode) {
       this.logger.log("Device already in firmware mode");
@@ -2377,7 +2622,7 @@ export class EwtInstallDialog extends LitElement {
         this.logger.log("First console open - resetting device...");
         this._consoleInitialized = true;
         try {
-          await this.esploader.hardReset(false);
+          await this._resetFirmware();
           this.logger.log("Device reset completed");
         } catch (err: any) {
           this.logger.log(`Reset error (expected): ${err.message}`);
@@ -2422,25 +2667,7 @@ export class EwtInstallDialog extends LitElement {
     if (isUsbJtagOrOtg) {
       // USB-JTAG/OTG: Need WDT reset and port reconnection
 
-      // CRITICAL: Release locks BEFORE calling resetToFirmware()
-      this.logger.log("Releasing reader/writer...");
-      await this._releaseReaderWriter();
-
-      try {
-        // CRITICAL: Forget the old port
-        try {
-          await this._port.forget();
-          this.logger.log("Old port forgotten");
-        } catch (forgetErr: any) {
-          this.logger.log(`Port forget failed: ${forgetErr.message}`);
-        }
-
-        // Use resetToFirmware() for CDC this is doing a WDT reset
-        await this.esploader.resetToFirmware();
-        this.logger.log("Device reset to firmware mode - port closed");
-      } catch (err: any) {
-        this.logger.debug(`Reset to firmware error (expected): ${err.message}`);
-      }
+      await this._resetToFirmwareAndForgetPort();
 
       // Reset ESP state
       await sleep(100);
@@ -2531,8 +2758,11 @@ export class EwtInstallDialog extends LitElement {
     );
 
     try {
-      await this._prepareForFlashOperations();
+      await this._prepareForFlashOperations(() => this._confirmInstall());
     } catch (err: any) {
+      if (err instanceof PortReselectionNeeded) {
+        return;
+      }
       this.logger.log(`Failed to prepare for flash: ${err.message}`);
       this._state = "ERROR";
       this._error = `Failed to enter bootloader mode: ${err.message}`;
@@ -2814,6 +3044,12 @@ export class EwtInstallDialog extends LitElement {
       this.logger.log("Updating saved loader port");
       (this as any)._savedLoaderBeforeConsole.port = newPort;
     }
+    if (this._portSelectionTarget === "bootloader") {
+      this._portSelectionTarget = "firmware";
+      await this._continueInBootloader();
+      return;
+    }
+
     this.logger.log(
       "ESPLoader port updated for firmware mode (no bootloader sync)",
     );
@@ -2855,6 +3091,34 @@ export class EwtInstallDialog extends LitElement {
     // For USB-JTAG/OTG: Device is in firmware mode but firmware not started - need reset
     // For external serial: Reset ensures device is in clean state
     await this._testImprov(1000, false);
+
+    if (this._improvSupported) {
+      this._otgFirmwareResets = 0;
+    } else if (
+      this._otgFirmwareResets > 0 &&
+      this._isUsbOtgCdc() &&
+      (await this._probeRomBootloader())
+    ) {
+      await this._handleOtgStillInBootloader();
+    }
+  }
+
+  /**
+   * USB-OTG: the reset meant to leave the ROM bootloader brought the device
+   * back into it. This happens when download mode came from the BOOT button:
+   * without an EN line no software reset (watchdog or RTS) gets the chip out,
+   * only the RST button or a power cycle does.
+   */
+  private async _handleOtgStillInBootloader() {
+    this.logger.log(
+      "USB-OTG CDC: device came back in download mode after the reset - it needs a hardware reset",
+    );
+    this._otgFirmwareResets = 0;
+    this.esploader.chipFamily = null;
+    this._state = "ERROR";
+    this._error =
+      "The device is still in download mode (started with the BOOT button held). Press its RESET button, or unplug it and plug it in again, then connect again.";
+    this._busy = false;
   }
 
   private async _testImprov(timeout = 1000, skipReset = false) {
@@ -2887,7 +3151,7 @@ export class EwtInstallDialog extends LitElement {
           // Release locks before reset
           await this._releaseReaderWriter();
 
-          await this.esploader.hardReset(false);
+          await this._resetFirmware();
           this.logger.log("Device reset sent, device is rebooting...");
 
           // CRITICAL: hardReset consumes the streams
@@ -3075,7 +3339,7 @@ export class EwtInstallDialog extends LitElement {
         this.logger.log("WebUSB CDC: Resetting device for Wi-Fi setup...");
 
         try {
-          await this.esploader.hardReset(false);
+          await this._resetFirmware();
           this.logger.log("Device reset completed");
         } catch (err: any) {
           this.logger.log(`Reset error: ${err.message}`);
