@@ -100,7 +100,16 @@ export class EwtInstallDialog extends LitElement {
     | "LOGS"
     | "PARTITIONS"
     | "LITTLEFS"
-    | "REQUEST_PORT_SELECTION" = "DASHBOARD";
+    | "REQUEST_PORT_SELECTION"
+    | "MANUAL_RESET" = "DASHBOARD";
+
+  // MANUAL_RESET: shown after an install ("flash") or when the firmware is
+  // needed ("switch") while no software reset can leave download mode
+  @state() private _manualResetContext: "flash" | "switch" | "lost" = "switch";
+
+  // USB-OTG device connected in ROM download mode (BOOT button): it cannot
+  // reach its firmware without a hardware reset, so no console
+  @state() private _otgDownloadOnly = false;
 
   @state() private _installErase = false;
   @state() private _installConfirmed = false;
@@ -479,9 +488,9 @@ export class EwtInstallDialog extends LitElement {
     try {
       await this._ensureStub();
     } catch (err: any) {
-      this._busy = false;
-      this._state = "ERROR";
-      this._error = `Failed to connect to bootloader: ${err.message}`;
+      this.logger.log(`Failed to connect to bootloader: ${err.message}`);
+      this._afterBootloaderReselect = undefined;
+      this._showManualReset("lost");
       return;
     } finally {
       this._connectWithoutReset = false;
@@ -541,13 +550,23 @@ export class EwtInstallDialog extends LitElement {
    * the open port with its read loop. Releasing the reader or forgetting the
    * port first closes it, and the library then skips the reset.
    */
-  private async _resetToFirmwareAndForgetPort() {
+  private async _resetToFirmwareAndForgetPort(
+    context: "flash" | "switch" = "switch",
+  ): Promise<boolean> {
     const oldPort = this._port;
     if (this._isUsbOtgCdc()) this._otgFirmwareResets++;
     try {
       await this.esploader.resetToFirmware();
       this.logger.log("Device reset to firmware mode - port closed");
     } catch (err: any) {
+      if (err?.name === "ManualResetRequiredError") {
+        // No software reset can leave this download mode (ESP32-S2 started
+        // with the BOOT button held); nothing was reset, the port stays.
+        this.logger.log(`Reset to firmware not possible: ${err.message}`);
+        this._otgFirmwareResets = 0;
+        this._showManualReset(context);
+        return false;
+      }
       this.logger.debug(`Reset to firmware error (expected): ${err.message}`);
     }
     try {
@@ -556,6 +575,7 @@ export class EwtInstallDialog extends LitElement {
     } catch (forgetErr: any) {
       this.logger.log(`Port forget failed: ${forgetErr.message}`);
     }
+    return true;
   }
 
   // Helper to handle post-flash cleanup and Improv re-initialization
@@ -570,7 +590,7 @@ export class EwtInstallDialog extends LitElement {
       // Then user must select new port (User Gesture) and we test Improv
       this.logger.log("USB-JTAG/OTG device - resetting to firmware mode");
 
-      await this._resetToFirmwareAndForgetPort();
+      if (!(await this._resetToFirmwareAndForgetPort("flash"))) return;
 
       // Reset ESP state
       await sleep(100);
@@ -716,6 +736,7 @@ export class EwtInstallDialog extends LitElement {
       this._state !== "PARTITIONS" &&
       this._state !== "LITTLEFS" &&
       this._state !== "REQUEST_PORT_SELECTION" &&
+      this._state !== "MANUAL_RESET" &&
       this._state !== "DASHBOARD" // Don't show "Connecting" when in DASHBOARD state
     ) {
       if (this._error) {
@@ -727,6 +748,8 @@ export class EwtInstallDialog extends LitElement {
       [heading, content, , allowClosing] = this._renderInstall();
     } else if (this._state === "REQUEST_PORT_SELECTION") {
       [heading, content] = this._renderRequestPortSelection();
+    } else if (this._state === "MANUAL_RESET") {
+      [heading, content] = this._renderManualReset();
     } else if (this._state === "ASK_ERASE") {
       [heading, content] = this._renderAskErase();
     } else if (this._state === "ERROR") {
@@ -806,6 +829,31 @@ export class EwtInstallDialog extends LitElement {
     `;
     const hideActions = false;
     return [heading, content, hideActions];
+  }
+
+  _renderManualReset(): [string, TemplateResult, boolean] {
+    const context = this._manualResetContext;
+    const afterInstall = context === "flash";
+    const heading = afterInstall
+      ? "Installation complete"
+      : context === "lost"
+        ? "Device not responding"
+        : "Reset required";
+    const label = afterInstall
+      ? "The device was started in download mode with the BOOT button and cannot restart by itself. Press its RESET button, or unplug it and plug it in again, to start the new firmware. Then connect again to configure it."
+      : context === "lost"
+        ? "The device does not respond. Put it into download mode: unplug it, hold its BOOT button while plugging it in again, release the button, then connect again. Alternatively hold BOOT, press and release RESET, then release BOOT."
+        : "The device was started in download mode with the BOOT button and cannot leave it by itself. Press its RESET button, or unplug it and plug it in again, then connect again.";
+    const content = html`
+      <ewt-page-message
+        .icon=${afterInstall ? OK_ICON : ERROR_ICON}
+        .label=${label}
+      ></ewt-page-message>
+      <ew-text-button slot="actions" @click=${this._closeDialog}
+        >Close</ew-text-button
+      >
+    `;
+    return [heading, content, false];
   }
 
   _renderRequestPortSelection(): [string, TemplateResult, boolean] {
@@ -1118,7 +1166,7 @@ export class EwtInstallDialog extends LitElement {
             ? html`
                 <ew-list-item
                   type="button"
-                  ?disabled=${this._busy}
+                  ?disabled=${this._busy || this._otgDownloadOnly}
                   @click=${async () => {
                     this._busy = true;
 
@@ -1341,7 +1389,7 @@ export class EwtInstallDialog extends LitElement {
             ? html`
                 <ew-list-item
                   type="button"
-                  ?disabled=${this._busy}
+                  ?disabled=${this._busy || this._otgDownloadOnly}
                   @click=${async () => {
                     this._busy = true;
 
@@ -2458,7 +2506,7 @@ export class EwtInstallDialog extends LitElement {
           const loaderToSave = this._espStub._parent || this._espStub;
           (this as any)._savedLoaderBeforeConsole = loaderToSave;
 
-          await this._resetToFirmwareAndForgetPort();
+          if (!(await this._resetToFirmwareAndForgetPort())) return;
         } catch (err: any) {
           this.logger.debug(
             `Reset to firmware error (expected): ${err.message}`,
@@ -2543,26 +2591,46 @@ export class EwtInstallDialog extends LitElement {
     // connected while waiting in its ROM bootloader (BOOT button, or left
     // there earlier) stays there and cannot answer Improv. Look for the ROM;
     // if it answers, run the normal bootloader -> firmware switch.
+    // Connected while waiting in the ROM bootloader: the user held BOOT to
+    // flash. Stay in the bootloader, load the stub and offer Install at once.
     if (
       modeWasUnknown &&
       !this._improvSupported &&
       this._isUsbOtgCdc() &&
       (await this._probeRomBootloader())
     ) {
-      this._improvChecked = false;
-      await this._initialize(justInstalled);
+      try {
+        await this._ensureStub();
+        this.logger.log("Staying in bootloader mode - ready to install");
+        this._otgDownloadOnly = true;
+      } catch (err: any) {
+        this.logger.log(`Failed to load the stub: ${err.message}`);
+      }
+      this._improvChecked = true;
+      this._improvSupported = false;
+      this._client = null;
+      this._state = "DASHBOARD";
+      this._busy = false;
+      this.requestUpdate();
     }
   }
 
   /**
    * Sync with the ROM bootloader without any reset (USB-OTG CDC only, where a
    * reset would make the port disappear). True if the ROM answered; the loader
-   * then knows the chip. False if not, e.g. firmware without Improv.
+   * then knows the chip. False if not: then the "Device not responding" page
+   * is shown, as neither firmware nor ROM answered.
    */
   private async _probeRomBootloader(): Promise<boolean> {
     this.logger.log(
       "USB-OTG CDC: no Improv answer - checking for the ROM bootloader...",
     );
+    // Show "Connecting" and keep the menu locked while checking (takes a few
+    // seconds): an action started now would close the port
+    this._busy = true;
+    this._client = undefined;
+    this._improvChecked = false;
+    this.requestUpdate();
     try {
       await this.esploader.initialize({ noReset: true });
       this.logger.log(
@@ -2577,6 +2645,12 @@ export class EwtInstallDialog extends LitElement {
       } catch (releaseErr: any) {
         this.logger.log(`Failed to recreate streams: ${releaseErr.message}`);
       }
+      // Neither the firmware (Improv) nor the ROM answers, or the port went
+      // away: the state is unknown and only a hardware reset helps.
+      this.logger.log(
+        "USB-OTG CDC: device does not respond - manual reset needed",
+      );
+      this._showManualReset("lost");
       return false;
     }
   }
@@ -2667,7 +2741,8 @@ export class EwtInstallDialog extends LitElement {
     if (isUsbJtagOrOtg) {
       // USB-JTAG/OTG: Need WDT reset and port reconnection
 
-      await this._resetToFirmwareAndForgetPort();
+      // Manual reset needed: the error page is shown, do not continue
+      if (!(await this._resetToFirmwareAndForgetPort())) return true;
 
       // Reset ESP state
       await sleep(100);
@@ -3114,10 +3189,17 @@ export class EwtInstallDialog extends LitElement {
       "USB-OTG CDC: device came back in download mode after the reset - it needs a hardware reset",
     );
     this._otgFirmwareResets = 0;
+    this._showManualReset("switch");
+  }
+
+  /** Show the "press RESET" page; nothing more can be done in software. */
+  private _showManualReset(context: "flash" | "switch" | "lost") {
+    this._espStub = undefined;
+    this.esploader.IS_STUB = false;
     this.esploader.chipFamily = null;
-    this._state = "ERROR";
-    this._error =
-      "The device is still in download mode (started with the BOOT button held). Press its RESET button, or unplug it and plug it in again, then connect again.";
+    this._manualResetContext = context;
+    this._state = "MANUAL_RESET";
+    this._error = "";
     this._busy = false;
   }
 
