@@ -2769,7 +2769,8 @@ export class EwtInstallDialog extends LitElement {
     }
 
     try {
-      await newPort.open({ baudRate: 115200 });
+      // Same buffer size tasmota-webserial-esptool uses (SERIAL_BUFFER_SIZE)
+      await newPort.open({ baudRate: 115200, bufferSize: 1024 * 1024 });
       this.logger.log("Port opened successfully at 115200 baud");
       this.logger.log(
         `Dialog in DOM after opening port: ${this.parentNode ? "yes" : "no"}`,
