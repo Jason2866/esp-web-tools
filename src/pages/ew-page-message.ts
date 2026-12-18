@@ -23,7 +23,7 @@ class EwtPageMessage extends LitElement {
     .icon {
       font-size: 50px;
       line-height: 80px;
-      color: black;
+      color: var(--md-sys-color-on-surface);
     }
     .icon svg {
       width: 64px;

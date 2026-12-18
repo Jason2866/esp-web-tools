@@ -684,25 +684,27 @@ export class EwtLittleFSManager extends LitElement {
       width: 100%;
       max-width: 100%;
       margin: 0 auto;
-      padding: 15px;
-      border: 2px solid var(--md-sys-color-primary, #03a9f4);
-      border-radius: 10px;
-      background-color: rgba(3, 169, 244, 0.05);
+      padding: 16px;
+      border: 1px solid var(--ewt-border, #dde2ec);
+      border-radius: 16px;
+      background-color: var(--md-sys-color-surface-container-low, #f6f8fc);
+      color: var(--md-sys-color-on-surface, #1a1f2b);
       box-sizing: border-box;
     }
 
     h3 {
       margin: 0 0 15px 0;
-      color: var(--md-sys-color-primary, #03a9f4);
+      color: var(--md-sys-color-on-surface, #1a1f2b);
       font-size: 18px;
       font-weight: 600;
     }
 
     .littlefs-info {
       margin-bottom: 15px;
-      padding: 12px;
-      background-color: rgba(255, 255, 255, 0.5);
-      border-radius: 8px;
+      padding: 12px 14px;
+      background-color: var(--md-sys-color-surface-container-high, #fff);
+      border: 1px solid var(--ewt-border, #dde2ec);
+      border-radius: 12px;
     }
 
     .littlefs-partition-info {
@@ -711,7 +713,7 @@ export class EwtLittleFSManager extends LitElement {
     }
 
     .littlefs-size {
-      color: #666;
+      color: var(--md-sys-color-on-surface-variant, #5a6375);
       margin-left: 8px;
     }
 
@@ -721,9 +723,9 @@ export class EwtLittleFSManager extends LitElement {
 
     .usage-bar {
       width: 100%;
-      height: 18px;
-      background-color: #e0e0e0;
-      border-radius: 10px;
+      height: 10px;
+      background-color: var(--md-sys-color-surface-container-highest, #eceff6);
+      border-radius: 999px;
       overflow: hidden;
       margin-bottom: 6px;
     }
@@ -732,14 +734,19 @@ export class EwtLittleFSManager extends LitElement {
       height: 100%;
       background: linear-gradient(
         90deg,
-        var(--md-sys-color-primary, #03a9f4) 0%,
-        var(--md-sys-color-primary, #03a9f4) 100%
+        var(--md-sys-color-primary, #0a6cd6) 0%,
+        color-mix(in srgb, var(--md-sys-color-primary, #0a6cd6) 60%, #7c5cff)
+          100%
       );
       transition: width 0.3s ease;
     }
 
     .usage-fill.flashing {
-      background: linear-gradient(90deg, #ff9800 0%, #ff5722 100%);
+      background: linear-gradient(
+        90deg,
+        var(--ewt-warning, #e8710a) 0%,
+        var(--danger-color, #d93025) 100%
+      );
       animation: pulse 1s ease-in-out infinite;
     }
 
@@ -755,7 +762,7 @@ export class EwtLittleFSManager extends LitElement {
 
     .flash-status {
       font-weight: 600;
-      color: #ff5722;
+      color: var(--ewt-warning, #e8710a);
     }
 
     .usage-text {
@@ -763,17 +770,18 @@ export class EwtLittleFSManager extends LitElement {
       justify-content: space-between;
       align-items: center;
       font-size: 12px;
-      color: #555;
+      color: var(--md-sys-color-on-surface-variant, #5a6375);
       flex-wrap: wrap;
       gap: 5px;
     }
 
     .disk-version {
       font-size: 11px;
-      padding: 2px 6px;
-      background-color: var(--md-sys-color-primary, #03a9f4);
-      color: white;
-      border-radius: 4px;
+      padding: 2px 8px;
+      background-color: var(--md-sys-color-primary-container, #d6e8ff);
+      color: var(--md-sys-color-on-primary-container, #001c3a);
+      border-radius: 999px;
+      font-weight: 600;
     }
 
     .littlefs-controls {
@@ -788,15 +796,16 @@ export class EwtLittleFSManager extends LitElement {
       align-items: center;
       gap: 8px;
       margin-bottom: 12px;
-      padding: 8px;
-      background-color: rgba(255, 255, 255, 0.5);
-      border-radius: 8px;
+      padding: 6px 10px;
+      background-color: var(--md-sys-color-surface-container-high, #fff);
+      border: 1px solid var(--ewt-border, #dde2ec);
+      border-radius: 10px;
     }
 
     .littlefs-breadcrumb span {
-      font-family: monospace;
+      font-family: var(--ewt-mono-font, monospace);
       font-size: 13px;
-      color: #333;
+      color: var(--md-sys-color-on-surface, #1a1f2b);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -813,18 +822,21 @@ export class EwtLittleFSManager extends LitElement {
     .littlefs-file-upload input[type="file"] {
       flex: 1;
       min-width: 150px;
-      padding: 4px;
-      border: 2px solid #ccc;
-      border-radius: 8px;
+      padding: 6px;
+      border: 1px dashed var(--md-sys-color-outline, #8a93a6);
+      border-radius: 10px;
       font-size: 13px;
+      color: var(--md-sys-color-on-surface-variant, #5a6375);
+      background-color: var(--md-sys-color-surface-container-high, #fff);
     }
 
     .littlefs-files {
       max-height: 350px;
       overflow-y: auto;
       overflow-x: auto;
-      border: 1px solid #ccc;
-      border-radius: 8px;
+      border: 1px solid var(--ewt-border, #dde2ec);
+      border-radius: 12px;
+      background-color: var(--md-sys-color-surface-container-high, #fff);
     }
 
     .file-table {
@@ -836,7 +848,7 @@ export class EwtLittleFSManager extends LitElement {
     .file-table thead {
       position: sticky;
       top: 0;
-      background-color: #f5f5f5;
+      background-color: var(--md-sys-color-surface-container-highest, #eceff6);
       z-index: 10;
     }
 
@@ -844,21 +856,23 @@ export class EwtLittleFSManager extends LitElement {
       padding: 8px;
       text-align: left;
       font-weight: 600;
-      border-bottom: 2px solid #ccc;
+      font-size: 13px;
+      color: var(--md-sys-color-on-surface-variant, #5a6375);
+      border-bottom: 1px solid var(--ewt-border, #dde2ec);
     }
 
     .file-table td {
       padding: 8px 10px;
-      border-bottom: 1px solid #e0e0e0;
+      border-bottom: 1px solid var(--ewt-border, #dde2ec);
     }
 
     .file-table tbody tr:hover {
-      background-color: rgba(3, 169, 244, 0.1);
+      background-color: var(--ewt-hover-bg, rgba(10, 108, 214, 0.1));
     }
 
     .file-table .empty-state {
       text-align: center;
-      color: #999;
+      color: var(--md-sys-color-on-surface-variant, #5a6375);
       padding: 30px;
       font-style: italic;
     }
@@ -874,7 +888,7 @@ export class EwtLittleFSManager extends LitElement {
     }
 
     .file-name.clickable:hover {
-      color: var(--md-sys-color-primary, #03a9f4);
+      color: var(--md-sys-color-primary, #0a6cd6);
       text-decoration: underline;
     }
 
@@ -888,7 +902,7 @@ export class EwtLittleFSManager extends LitElement {
     }
 
     .danger {
-      --md-sys-color-primary: var(--danger-color, #db4437);
+      --md-sys-color-primary: var(--danger-color, #d93025);
     }
   `;
 }

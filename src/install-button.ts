@@ -17,13 +17,20 @@ export class InstallButton extends HTMLElement {
   button {
     position: relative;
     cursor: pointer;
+    font-family: inherit;
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 600;
+    letter-spacing: 0.01em;
     padding: 10px 24px;
     color: var(--esp-tools-button-text-color, #fff);
-    background-color: var(--esp-tools-button-color, #03a9f4);
+    background-color: var(--esp-tools-button-color, #0a6cd6);
     border: none;
     border-radius: var(--esp-tools-button-border-radius, 9999px);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 4px 12px rgba(10, 108, 214, 0.25);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  button:hover {
+    transform: translateY(-1px);
   }
   button::before {
     content: " ";
@@ -41,15 +48,16 @@ export class InstallButton extends HTMLElement {
   button:focus {
     outline: none;
   }
-  button:focus::before {
-    background-color: white;
+  button:focus-visible {
+    outline: 2px solid var(--esp-tools-button-color, #0a6cd6);
+    outline-offset: 3px;
   }
   button:active::before {
     background-color: grey;
   }
   :host([active]) button {
-    color: rgba(0, 0, 0, 0.38);
-    background-color: rgba(0, 0, 0, 0.12);
+    opacity: 0.45;
+    transform: none;
     box-shadow: none;
     cursor: unset;
     pointer-events: none;

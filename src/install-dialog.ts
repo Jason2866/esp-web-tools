@@ -1840,7 +1840,7 @@ export class EwtInstallDialog extends LitElement {
           deviceInfo
             ? html`<div
                 class="device-info"
-                style="margin-bottom: 16px; font-size: 14px; color: var(--md-sys-color-on-surface-variant, #666);"
+                style="margin-bottom: 16px; font-size: 14px; color: var(--md-sys-color-on-surface-variant);"
               >
                 Device: ${deviceInfo}
               </div>`
@@ -3237,7 +3237,10 @@ export class EwtInstallDialog extends LitElement {
       ew-list {
         margin: 0 -24px;
         padding: 0;
+        --md-list-container-color: transparent;
+        --md-list-item-container-color: transparent;
         --md-list-item-leading-space: 24px;
+        --md-list-item-leading-icon-color: var(--md-sys-color-primary);
       }
       ew-list-item svg {
         height: 24px;
@@ -3320,16 +3323,32 @@ export class EwtInstallDialog extends LitElement {
       .partition-table td {
         padding: 8px 12px;
         text-align: left;
-        border: 1px solid #ccc;
+        border-bottom: 1px solid var(--ewt-border);
       }
       .partition-table th {
         font-weight: 600;
-        background-color: #f0f0f0;
+        color: var(--md-sys-color-on-surface-variant);
+        background-color: var(--md-sys-color-surface-container-highest);
         position: sticky;
         top: 0;
       }
+      .partition-table {
+        border: 1px solid var(--ewt-border);
+        border-collapse: separate;
+        border-spacing: 0;
+        border-radius: 10px;
+        overflow: hidden;
+        font-size: 14px;
+      }
+      .partition-table tbody tr:last-child td {
+        border-bottom: 0;
+      }
       .partition-table tbody tr:hover {
-        background-color: rgba(3, 169, 244, 0.1);
+        background-color: var(--ewt-hover-bg);
+      }
+      ew-console {
+        border-radius: 12px;
+        overflow: hidden;
       }
     `,
   ];

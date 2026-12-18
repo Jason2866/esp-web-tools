@@ -31,10 +31,11 @@ export class EwtConsole extends HTMLElement {
     shadowRoot.innerHTML = `
       <style>
         :host, input {
-          background-color: #1c1c1c;
-          color: #ddd;
-          font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier,
-            monospace;
+          background-color: var(--ewt-console-bg, #0e1420);
+          color: var(--ewt-console-color, #d6deeb);
+          font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas,
+            "Liberation Mono", Courier, monospace;
+          font-size: 13px;
           line-height: 1.45;
           display: flex;
           flex-direction: column;
@@ -43,8 +44,9 @@ export class EwtConsole extends HTMLElement {
         form {
           display: flex;
           align-items: center;
-          padding: 0 8px 0 16px;
+          padding: 6px 8px 6px 16px;
           flex-shrink: 0;
+          border-top: 1px solid rgba(255, 255, 255, 0.08);
         }
         input {
           flex: 1;
